@@ -46,5 +46,5 @@ docker compose up -d --wait catalog-service
 ## Обновление Swagger-доков после правки аннотаций
 
 ```bash
-go run github.com/swaggo/swag/cmd/swag init -g main.go -o docs
+go run github.com/swaggo/swag/cmd/swag init -d .,../eventing/ops -g main.go -o docs
 ```

@@ -219,6 +219,56 @@ paths:
       summary: Pay for your order
       tags:
       - orders
+  /health/live:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Check process liveness
+      tags:
+      - health
+  /health/ready:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Check database readiness and Kafka availability for the catalog
+      tags:
+      - health
+  /metrics:
+    get:
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "503":
+          description: Service Unavailable
+          schema:
+            type: string
+      summary: Read the service metric in Prometheus text format
+      tags:
+      - health
 securityDefinitions:
   BearerAuth:
     description: Enter Bearer followed by the token from auth-service.

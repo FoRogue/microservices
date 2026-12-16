@@ -58,6 +58,10 @@ curl.exe -fsS http://localhost:48082/api/products/1
   покажет JSON с полями `service`, `message`, `event_id`, `aggregate_id` и `topic`.
   Издатель добавляет `outbox_id`, потребитель — `partition`, `offset` и `status`.
 
+Эти три маршрута доступны и во вкладке **health** в каждом Swagger.
+Для обновления документации из каталога сервиса запусти
+`go run github.com/swaggo/swag/cmd/swag init -d .,../eventing/ops -g main.go -o docs`.
+
 ### Сквозная проверка
 
 [check.cmd](demo/part4/check.cmd) проверяет все четыре пары HTTP-проб и метрики.

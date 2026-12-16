@@ -3,6 +3,7 @@ package eventing
 import (
 	"context"
 	"errors"
+
 	"github.com/segmentio/kafka-go"
 )
 
