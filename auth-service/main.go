@@ -15,6 +15,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ForRogue/microservices/eventing/ops"
 	httpSwagger "github.com/swaggo/http-swagger"
 
 	_ "github.com/ForRogue/microservices/auth-service/docs"
@@ -22,6 +23,7 @@ import (
 )
 
 func main() {
+	ops.ConfigureLogs("auth-service")
 	if len(os.Args) > 1 && (len(os.Args) != 2 || os.Args[1] != "migrate") {
 		log.Fatal("usage: auth-service [migrate]")
 	}
@@ -33,10 +35,10 @@ func main() {
 	}
 	defer db.Close()
 
+	if err := internal.Migrate(db); err != nil {
+		log.Fatalf("failed to apply migrations: %v", err)
+	}
 	if len(os.Args) == 2 {
-		if err := internal.Migrate(db); err != nil {
-			log.Fatalf("failed to apply migrations: %v", err)
-		}
 		return
 	}
 
@@ -44,6 +46,7 @@ func main() {
 	handler := internal.NewHandler(internal.NewService(repo, cfg.JWTSecret))
 
 	mux := http.NewServeMux()
+	ops.Register(mux, db, nil, "registered_users", "SELECT count(*) FROM users")
 	mux.Handle("/", handler.Routes())
 	mux.Handle("/swagger/", httpSwagger.WrapHandler)
 

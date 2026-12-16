@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('part1', 'part2', 'part3')]
+    [ValidateSet('part1', 'part2', 'part3', 'part4')]
     [string]$Lab,
     [ValidateSet('up', 'down', 'ps', 'logs', 'stop-payment', 'start-payment')]
     [string]$Action = 'up',
@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $branch = @{
     part1 = 'feature/part1-microservices'
+    part4 = 'feature/part4-reliability-observability'
     part3 = 'feature/part3-transactional-outbox'
     part2 = 'feature/part2-kafka-payments'
 }[$Lab]
@@ -107,11 +108,13 @@ switch ($Action) {
             else { Invoke-Compose build }
             Set-Content -LiteralPath $built -Value $revision -Encoding ascii
         }
-        $dependencies = @('auth-db', 'catalog-db', 'payment-db', 'order-db')
-        if ($Lab -ne 'part1') { $dependencies += 'kafka' }
-        Invoke-Compose up -d --wait --wait-timeout 120 @dependencies
-        foreach ($service in 'auth-service', 'catalog-service', 'payment-service', 'order-service') {
-            Invoke-Compose run --rm --no-deps $service migrate
+        if ($Lab -ne 'part4') {
+            $dependencies = @('auth-db', 'catalog-db', 'payment-db', 'order-db')
+            if ($Lab -ne 'part1') { $dependencies += 'kafka' }
+            Invoke-Compose up -d --wait --wait-timeout 120 @dependencies
+            foreach ($service in 'auth-service', 'catalog-service', 'payment-service', 'order-service') {
+                Invoke-Compose run --rm --no-deps $service migrate
+            }
         }
         Invoke-Compose up -d --no-build --wait --wait-timeout 120
         Invoke-Compose ps

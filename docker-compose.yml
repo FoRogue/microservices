@@ -1,3 +1,4 @@
+name: microservices-part4
 services:
   auth-db:
     image: postgres:16-alpine
@@ -16,7 +17,10 @@ services:
       retries: 10
 
   auth-service:
-    build: ./auth-service
+    build:
+      context: ./auth-service
+      additional_contexts:
+        eventing: ./eventing
     environment:
       PORT: "8081"
       DATABASE_URL: postgres://auth:auth@auth-db:5432/auth?sslmode=disable

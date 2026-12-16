@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -41,7 +41,7 @@ func Publish(ctx context.Context, db *sql.DB, topic string) {
 		found, err := publishOne(attempt, db, writer, topic)
 		cancel()
 		if err != nil && ctx.Err() == nil {
-			log.Printf("outbox publish: %v", err)
+			slog.Warn("outbox publish failed", "topic", topic, "error", err)
 		}
 		if err != nil || !found {
 			select {
@@ -72,8 +72,9 @@ func publishOne(ctx context.Context, db *sql.DB, writer *kafka.Writer, topic str
 	if err != nil {
 		return false, err
 	}
+	logger := slog.With("topic", topic, "outbox_id", id, "aggregate_id", key, "event_id", eventID)
 	if err := writer.WriteMessages(ctx, kafka.Message{Topic: topic, Key: []byte(key), Value: value}); err != nil {
-		log.Printf("retry topic=%s outbox_id=%d aggregate_id=%s event_id=%s error=%v", topic, id, key, eventID, err)
+		logger.Warn("outbox retry", "error", err)
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE kafka_outbox SET published_at = now() WHERE id = $1", id); err != nil {
@@ -82,6 +83,6 @@ func publishOne(ctx context.Context, db *sql.DB, writer *kafka.Writer, topic str
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
-	log.Printf("published topic=%s outbox_id=%d aggregate_id=%s event_id=%s", topic, id, key, eventID)
+	logger.Info("event published")
 	return true, nil
 }

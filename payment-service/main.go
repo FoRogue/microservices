@@ -13,6 +13,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ForRogue/microservices/eventing/ops"
 	httpSwagger "github.com/swaggo/http-swagger"
 
 	"github.com/ForRogue/microservices/eventing"
@@ -21,6 +22,7 @@ import (
 )
 
 func main() {
+	ops.ConfigureLogs("payment-service")
 	if len(os.Args) > 1 && (len(os.Args) != 2 || os.Args[1] != "migrate") {
 		log.Fatal("usage: payment-service [migrate]")
 	}
@@ -32,10 +34,10 @@ func main() {
 	}
 	defer db.Close()
 
+	if err := internal.Migrate(db); err != nil {
+		log.Fatalf("failed to apply migrations: %v", err)
+	}
 	if len(os.Args) == 2 {
-		if err := internal.Migrate(db); err != nil {
-			log.Fatalf("failed to apply migrations: %v", err)
-		}
 		return
 	}
 
@@ -43,6 +45,7 @@ func main() {
 	handler := internal.NewHandler(internal.NewService(repo))
 
 	mux := http.NewServeMux()
+	ops.Register(mux, db, nil, "outbox_pending", "SELECT count(*) FROM kafka_outbox WHERE published_at IS NULL")
 	mux.Handle("/", handler.Routes())
 	mux.Handle("/swagger/", httpSwagger.WrapHandler)
 

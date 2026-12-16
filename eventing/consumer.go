@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -27,7 +27,7 @@ func Consume(ctx context.Context, group, topic string, apply func(context.Contex
 		err := consume(ctx, reader, apply)
 		reader.Close()
 		if ctx.Err() == nil {
-			log.Printf("consumer reconnect: %v", err)
+			slog.Warn("consumer reconnect", "topic", topic, "error", err)
 			waitRetry(ctx)
 		}
 	}
@@ -40,20 +40,19 @@ func consume(ctx context.Context, reader *kafka.Reader, apply func(context.Conte
 			return err
 		}
 		event, err := decode(msg)
-		metadata := []any{msg.Topic, msg.Partition, msg.Offset, string(msg.Key)}
+		logger := slog.With("topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset, "aggregate_id", string(msg.Key), "event_id", event.ID)
 		if err != nil {
-			log.Printf("topic=%s partition=%d offset=%d key=%q invalid=%v", append(metadata, err)...)
+			logger.Warn("invalid event", "error", err)
 		} else {
 			for {
 				attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 				status, applyErr := apply(attempt, event)
 				cancel()
 				if applyErr == nil {
-					log.Printf("topic=%s partition=%d offset=%d key=%q eventId=%s status=%s",
-						append(metadata, event.ID, status)...)
+					logger.Info("event consumed", "status", status)
 					break
 				}
-				log.Printf("topic=%s partition=%d offset=%d key=%q retry=%v", append(metadata, applyErr)...)
+				logger.Warn("consumer retry", "error", applyErr)
 				if !waitRetry(ctx) {
 					return ctx.Err()
 				}

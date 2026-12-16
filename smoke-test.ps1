@@ -96,9 +96,13 @@ try {
             --bootstrap-server kafka:29092 --describe --topic $topic
         if (-not ($description -match 'PartitionCount:\s*3\b')) { throw "Unexpected partition count for $topic" }
     }
-    $logs = Invoke-Compose logs --no-color payment-service order-service
+    $logs = Invoke-Compose logs --no-log-prefix --no-color payment-service order-service |
+        Where-Object { $_ -like '{*' } | ForEach-Object { ConvertFrom-Json $_ }
     foreach ($suffix in 'requested','completed') {
-        $metadata = $logs -match ('topic=payments\.' + $suffix + ' partition=\d+ offset=\d+ key="' + $order.id + '"')
+        $metadata = $logs | Where-Object {
+            $_.topic -eq "payments.$suffix" -and $_.aggregate_id -eq $order.id -and
+            $_.event_id -and $null -ne $_.partition -and $null -ne $_.offset
+        }
         if (-not $metadata) { throw "Missing metadata for payments.$suffix" }
         $metadata
     }

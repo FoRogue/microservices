@@ -1,5 +1,78 @@
 # Микросервисы магазина
 
+## Лабораторная №4 · Надёжность и наблюдаемость
+
+Для защиты открой [demo/part4/start.cmd](demo/part4/start.cmd) при запущенном Docker Desktop.
+Скрипт берёт снимок ветки `feature/part4-reliability-observability` и запускает все четыре сервиса.
+Из этой же ветки можно запустить любую предыдущую лабу. У каждой свои данные и порты.
+
+```powershell
+.\demo\part4\start.cmd
+.\demo\part4\check.cmd
+.\demo\part4\start.cmd -Action logs
+.\demo\part4\start.cmd -Action down
+```
+
+| Сервис | Swagger демо №4 | Обычный Compose | Метрика на `/metrics` |
+| --- | --- | --- | --- |
+| Авторизация | [48081](http://localhost:48081/swagger/index.html) | 8081 | `registered_users` |
+| Каталог и склад | [48082](http://localhost:48082/swagger/index.html) | 8082 | [processed_events](http://localhost:48082/metrics) |
+| Оплата | [48083](http://localhost:48083/swagger/index.html) | 8083 | `outbox_pending` |
+| Заказы и заявки | [48084](http://localhost:48084/swagger/index.html) | 8084 | [outbox_pending](http://localhost:48084/metrics) |
+
+[Kafka UI демо №4](http://localhost:48080) работает на порту 48080.
+Чтобы запустить текущий код напрямую из корня ветки №4, выполни `docker compose up -d`.
+PostgreSQL доступны на портах 5433–5436, Kafka на 9092, сервисы сами применяют миграции.
+После правок исходников используй `docker compose up -d --build`.
+Для остановки этого отдельного проекта выполни `docker compose down`.
+
+### Проверка вручную
+
+Примеры в PowerShell для демо №4. Для обычного Compose замени 48081–48084 на 8081–8084.
+
+```powershell
+48081..48084 | ForEach-Object { curl.exe -fsS "http://localhost:$_/health/ready" }
+curl.exe -fsS http://localhost:48082/health/live
+curl.exe -fsS http://localhost:48082/metrics
+curl.exe -fsS http://localhost:48084/metrics
+'{"name":"Keyboard","price":49.90,"stock":10}' | curl.exe -fsS -H "Content-Type: application/json" --data-binary '@-' http://localhost:48082/api/products
+curl.exe -fsS http://localhost:48082/api/products/1
+```
+
+В последней команде подставь ID созданного товара. Для создания заказа пройди
+регистрацию и вход в Swagger авторизации, затем в Swagger заказов нажми **Authorize**
+и введи `Bearer <токен>`. Передай в `POST /api/orders` тело
+`{"items":[{"product_id":1,"quantity":2}]}` с нужным ID.
+
+* `GET /health/live` возвращает `200 UP`, пока процесс отвечает.
+  `GET /health/ready` проверяет свою БД, а каталог дополнительно запрашивает у Kafka
+  метаданные обоих топиков и проверяет наличие лидеров партиций. Сбой даёт `503 DOWN`.
+  Заказы могут накапливаться в outbox при отключённой Kafka.
+* Для исходящих GET профиля и товара действуют таймаут 2 секунды на попытку
+  и максимум два повтора при 5xx и сетевых ошибках. Ошибки 4xx не повторяются.
+  У каждого соседа свой [Circuit Breaker](order-service/internal/breaker.go).
+  Три подряд неудачные попытки открывают его на 3 секунды. В этот период клиент
+  сразу получает 503, затем разрешён один пробный вызов. Успех сбрасывает счётчик.
+* Для трассировки скопируй `event_id` из вывода проверки. Команда
+  `.\demo\part4\start.cmd -Action logs | Select-String 'ID_СОБЫТИЯ'`
+  покажет JSON с полями `service`, `message`, `event_id`, `aggregate_id` и `topic`.
+  Издатель добавляет `outbox_id`, потребитель — `partition`, `offset` и `status`.
+
+### Сквозная проверка
+
+[check.cmd](demo/part4/check.cmd) проверяет все четыре пары HTTP-проб и метрики.
+Для воспроизводимого подсчёта событий запускай его без других заказов на этом стенде.
+
+1. Остаток нового товара меняется с 10 до 8. При повторе того же `event_id`
+   виден `DUPLICATE`. Остаток и число обработанных событий остаются прежними.
+2. Скрипт останавливает Kafka. Каталог ещё отвечает, поэтому можно увидеть
+   `live UP` и `ready DOWN`. Созданный заказ попадает в очередь, `outbox_pending` растёт.
+3. Скрипт останавливает каталог целиком и возвращает Kafka. Издатель получает
+   подтверждение, пока склад выключен. Два новых запроса на заказ показывают
+   три неудачных GET и срабатывание предохранителя. Проверка цены требует работающего каталога.
+4. После возврата каталога склад догоняет пропущенное событие, остаток становится 6.
+   После паузы пробный заказ проходит и оставляет 4 единицы. В конце видно `Part 4 OK`.
+
 ## Лабораторная №3 · Transactional Outbox
 
 Запусти Docker Desktop и открой [demo/part3/start.cmd](demo/part3/start.cmd).
