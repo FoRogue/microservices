@@ -4,6 +4,7 @@ import "time"
 
 // Product is an item available in the catalog.
 type Product struct {
+	Stock       int       `json:"stock"`
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
@@ -13,6 +14,7 @@ type Product struct {
 
 // ProductRequest is the payload for creating/updating a product.
 type ProductRequest struct {
+	Stock       *int32 `json:"stock,omitempty" example:"10"`
 	Name        string `json:"name" example:"Клавиатура"`
 	Description string `json:"description" example:"Механическая клавиатура"`
 	Price       Money  `json:"price" swaggertype:"number" example:"4990.00"`

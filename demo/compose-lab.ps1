@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('part1', 'part2')]
+    [ValidateSet('part1', 'part2', 'part3')]
     [string]$Lab,
     [ValidateSet('up', 'down', 'ps', 'logs', 'stop-payment', 'start-payment')]
     [string]$Action = 'up',
@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $branch = @{
     part1 = 'feature/part1-microservices'
+    part3 = 'feature/part3-transactional-outbox'
     part2 = 'feature/part2-kafka-payments'
 }[$Lab]
 $project = "microservices-demo-$Lab"
@@ -62,12 +63,12 @@ function Build-WithLocalGo {
     if ($LASTEXITCODE -ne 0 -or $architecture -notin 'amd64', 'arm64') {
         throw 'Could not determine Docker Linux architecture'
     }
-    Invoke-Compose build auth-service catalog-service
+    $services = @('auth-service', 'catalog-service', 'order-service', 'payment-service')
     try {
         $env:GOOS = 'linux'
         $env:GOARCH = $architecture
         $env:CGO_ENABLED = '0'
-        foreach ($service in 'order-service', 'payment-service') {
+        foreach ($service in $services) {
             $imageContext = Join-Path $snapshot ".demo-image-$service"
             New-Item -ItemType Directory -Path $imageContext -Force | Out-Null
             Push-Location (Join-Path $snapshot $service)
@@ -107,7 +108,7 @@ switch ($Action) {
             Set-Content -LiteralPath $built -Value $revision -Encoding ascii
         }
         $dependencies = @('auth-db', 'catalog-db', 'payment-db', 'order-db')
-        if ($Lab -eq 'part2') { $dependencies += 'kafka' }
+        if ($Lab -ne 'part1') { $dependencies += 'kafka' }
         Invoke-Compose up -d --wait --wait-timeout 120 @dependencies
         foreach ($service in 'auth-service', 'catalog-service', 'payment-service', 'order-service') {
             Invoke-Compose run --rm --no-deps $service migrate
@@ -117,7 +118,7 @@ switch ($Action) {
     }
     'down' { Invoke-Compose down }
     'ps' { Invoke-Compose ps }
-    'logs' { Invoke-Compose logs --tail 80 order-service payment-service }
+    'logs' { Invoke-Compose logs --tail 80 order-service payment-service catalog-service }
     'stop-payment' { Invoke-Compose stop payment-service }
     'start-payment' { Invoke-Compose start payment-service }
 }

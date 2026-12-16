@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	_ "github.com/ForRogue/microservices/catalog-service/docs"
 	"github.com/ForRogue/microservices/catalog-service/internal"
+	"github.com/ForRogue/microservices/eventing"
 )
 
 func main() {
@@ -53,7 +55,14 @@ func main() {
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	if err := server.ListenAndServe(); err != nil {
+	if err := eventing.Serve(server,
+		func(ctx context.Context) {
+			eventing.Consume(ctx, "catalog-stock", eventing.OrdersCreated, repo.ApplyCreated)
+		},
+		func(ctx context.Context) {
+			eventing.Consume(ctx, "catalog-notifications", eventing.ApplicationsCreated, repo.ApplyCreated)
+		},
+	); err != nil {
 		log.Fatal(err)
 	}
 }

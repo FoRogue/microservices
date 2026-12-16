@@ -60,12 +60,17 @@ func main() {
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	if err := eventing.Serve(server,
-		func(ctx context.Context) { eventing.Publish(ctx, db, eventing.PaymentsRequested) },
+	workers := []func(context.Context){
 		func(ctx context.Context) {
 			eventing.Consume(ctx, eventing.OrderGroup, eventing.PaymentsCompleted, repo.ApplyPaymentResult)
 		},
-	); err != nil {
+	}
+	if os.Getenv("OUTBOX_ENABLED") != "false" {
+		for _, topic := range []string{eventing.PaymentsRequested, eventing.OrdersCreated, eventing.ApplicationsCreated} {
+			workers = append(workers, func(ctx context.Context) { eventing.Publish(ctx, db, topic) })
+		}
+	}
+	if err := eventing.Serve(server, workers...); err != nil {
 		log.Fatal(err)
 	}
 }

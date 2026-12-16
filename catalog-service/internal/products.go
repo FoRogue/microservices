@@ -66,6 +66,10 @@ func (h *Handler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if req.Stock != nil && *req.Stock < 0 {
+		writeError(w, http.StatusBadRequest, "stock must be non-negative")
+		return
+	}
 	if req.Name == "" || req.Price.sign() < 0 {
 		writeError(w, http.StatusBadRequest, "name is required and price must be non-negative")
 		return
@@ -101,6 +105,10 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	var req ProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.Stock != nil && *req.Stock < 0 {
+		writeError(w, http.StatusBadRequest, "stock must be non-negative")
 		return
 	}
 	if req.Name == "" || req.Price.sign() < 0 {

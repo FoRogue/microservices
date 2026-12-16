@@ -1,5 +1,22 @@
 basePath: /
 definitions:
+  internal.Application:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      requester:
+        type: string
+      status:
+        type: string
+    type: object
+  internal.ApplicationRequest:
+    properties:
+      requester:
+        example: student-203m
+        type: string
+    type: object
   internal.CreateOrderRequest:
     properties:
       items:
@@ -61,6 +78,31 @@ info:
   title: Order Service API
   version: "1.0"
 paths:
+  /api/applications:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Requester
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal.ApplicationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal.Application'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal.ErrorResponse'
+      summary: Create an application and queue a notification
+      tags:
+      - applications
   /api/orders:
     post:
       consumes:

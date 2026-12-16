@@ -424,6 +424,9 @@
                 },
                 "price": {
                     "type": "number"
+                },
+                "stock": {
+                    "type": "integer"
                 }
             }
         },
@@ -441,6 +444,10 @@
                 "price": {
                     "type": "number",
                     "example": 4990
+                },
+                "stock": {
+                    "type": "integer",
+                    "example": 10
                 }
             }
         },

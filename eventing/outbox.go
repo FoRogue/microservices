@@ -16,10 +16,12 @@ func Enqueue(ctx context.Context, tx *sql.Tx, topic string, event Event) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO kafka_outbox (topic, message_key, payload)
-		VALUES ($1, $2, $3::text::jsonb)
-		ON CONFLICT (topic, message_key) DO NOTHING`, topic, event.AggregateID, string(data))
+	query := `INSERT INTO kafka_outbox (topic, message_key, payload) VALUES ($1, $2, $3::text::jsonb)`
+	// Repeated payment requests intentionally share one event per order.
+	if topic == PaymentsRequested || topic == PaymentsCompleted {
+		query += " ON CONFLICT (topic, message_key) DO NOTHING"
+	}
+	_, err = tx.ExecContext(ctx, query, topic, event.AggregateID, string(data))
 	return err
 }
 
@@ -58,12 +60,12 @@ func publishOne(ctx context.Context, db *sql.DB, writer *kafka.Writer, topic str
 	defer tx.Rollback()
 
 	var id int64
-	var key string
+	var key, eventID string
 	var value []byte
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, message_key, payload::text FROM kafka_outbox
+		SELECT id, message_key, payload::text, payload->>'eventId' FROM kafka_outbox
 		WHERE topic = $1 AND published_at IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`, topic).
-		Scan(&id, &key, &value)
+		Scan(&id, &key, &value, &eventID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -71,10 +73,15 @@ func publishOne(ctx context.Context, db *sql.DB, writer *kafka.Writer, topic str
 		return false, err
 	}
 	if err := writer.WriteMessages(ctx, kafka.Message{Topic: topic, Key: []byte(key), Value: value}); err != nil {
+		log.Printf("retry topic=%s outbox_id=%d aggregate_id=%s event_id=%s error=%v", topic, id, key, eventID, err)
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE kafka_outbox SET published_at = now() WHERE id = $1", id); err != nil {
 		return false, err
 	}
-	return true, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	log.Printf("published topic=%s outbox_id=%d aggregate_id=%s event_id=%s", topic, id, key, eventID)
+	return true, nil
 }

@@ -44,15 +44,21 @@ services:
       retries: 10
 
   catalog-service:
-    build: ./catalog-service
+    build:
+      context: ./catalog-service
+      additional_contexts:
+        eventing: ./eventing
     environment:
       PORT: "8082"
+      KAFKA_BROKERS: kafka:29092
       DATABASE_URL: postgres://catalog:catalog@catalog-db:5432/catalog?sslmode=disable
     ports:
       - "8082:8082"
     depends_on:
       catalog-db:
         condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
 
   payment-db:
     image: postgres:16-alpine
@@ -110,6 +116,7 @@ services:
         eventing: ./eventing
     environment:
       PORT: "8084"
+      OUTBOX_ENABLED: ${OUTBOX_ENABLED:-true}
       DATABASE_URL: postgres://orders:orders@order-db:5432/orders?sslmode=disable
       AUTH_URL: http://auth-service:8081
       CATALOG_URL: http://catalog-service:8082
@@ -155,7 +162,7 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        for topic in payments.requested payments.completed; do
+        for topic in payments.requested payments.completed orders.created applications.created; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create \
             --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done

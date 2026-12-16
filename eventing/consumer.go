@@ -6,12 +6,14 @@ import (
 	"errors"
 	"log"
 	"regexp"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/segmentio/kafka-go"
 )
 
-var orderIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var aggregateIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func Consume(ctx context.Context, group, topic string, apply func(context.Context, Event) (string, error)) {
 	for ctx.Err() == nil {
@@ -71,12 +73,28 @@ func decode(msg kafka.Message) (Event, error) {
 	if err := json.Unmarshal(msg.Value, &event); err != nil {
 		return Event{}, err
 	}
-	if event.ID == "" || !orderIDPattern.MatchString(event.AggregateID) ||
+	if event.ID == "" || !aggregateIDPattern.MatchString(event.AggregateID) ||
 		event.AggregateID != string(msg.Key) || event.OccurredAt.IsZero() ||
 		event.Payload.AmountCents < 0 || event.Payload.AmountCents > MaxAmountCents {
 		return Event{}, errors.New("invalid event envelope")
 	}
 	switch {
+	case msg.Topic == ApplicationsCreated && event.Type == ApplicationCreated:
+		if strings.TrimSpace(event.Payload.Requester) == "" || utf8.RuneCountInString(event.Payload.Requester) > 128 || event.Payload.Status != "NEW" {
+			return Event{}, errors.New("invalid application")
+		}
+	case msg.Topic == OrdersCreated && event.Type == OrderCreated:
+		if len(event.Payload.Items) == 0 || len(event.Payload.Items) > 20 {
+			return Event{}, errors.New("invalid line count")
+		}
+		// The producer sorts by product ID. This also fixes the database lock order.
+		var last int64
+		for _, line := range event.Payload.Items {
+			if line.ProductID <= last || line.Quantity < 1 || line.Quantity > 1000 {
+				return Event{}, errors.New("invalid order line")
+			}
+			last = line.ProductID
+		}
 	case msg.Topic == PaymentsRequested && event.Type == PaymentRequested && event.Payload.PaymentID == 0:
 	case msg.Topic == PaymentsCompleted && (event.Type == PaymentSucceeded || event.Type == PaymentFailed) && event.Payload.PaymentID > 0:
 	default:

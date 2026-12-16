@@ -37,6 +37,14 @@ func (r *Repository) Create(ctx context.Context, order Order) (Order, error) {
 			return Order{}, err
 		}
 	}
+	payload := eventing.Payload{AmountCents: int64(order.Total)}
+	for _, item := range order.Items {
+		payload.Items = append(payload.Items, eventing.Line{ProductID: item.ProductID, Quantity: item.Quantity})
+	}
+	event := eventing.New(eventing.OrderCreated, order.ID, payload)
+	if err := eventing.Enqueue(ctx, tx, eventing.OrdersCreated, event); err != nil {
+		return Order{}, err
+	}
 	return order, tx.Commit()
 }
 

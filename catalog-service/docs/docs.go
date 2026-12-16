@@ -431,6 +431,9 @@ const docTemplate = `{
                 },
                 "price": {
                     "type": "number"
+                },
+                "stock": {
+                    "type": "integer"
                 }
             }
         },
@@ -448,6 +451,10 @@ const docTemplate = `{
                 "price": {
                     "type": "number",
                     "example": 4990
+                },
+                "stock": {
+                    "type": "integer",
+                    "example": 10
                 }
             }
         },

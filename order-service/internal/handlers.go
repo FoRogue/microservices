@@ -26,6 +26,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("POST /api/applications", h.CreateApplication)
 	mux.HandleFunc("POST /api/orders", h.Create)
 	mux.HandleFunc("GET /api/orders/{id}", h.Get)
 	mux.HandleFunc("POST /api/orders/{id}/pay", h.Pay)
