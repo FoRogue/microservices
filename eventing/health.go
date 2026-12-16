@@ -7,26 +7,35 @@ import (
 	"github.com/segmentio/kafka-go"
 )
 
-// Check broker metadata for the subscriptions used by catalog-service.
+// Ask the broker directly. The shared kafka.Client transport can return
+// cached metadata even when the last broker has stopped.
 func CatalogReady(ctx context.Context) error {
-	client := kafka.Client{Addr: kafka.TCP(Brokers()...)}
-	topics := []string{OrdersCreated, ApplicationsCreated}
-	res, err := client.Metadata(ctx, &kafka.MetadataRequest{Topics: topics})
-	if err != nil {
-		return err
-	}
-	if len(res.Topics) != len(topics) {
-		return errors.New("missing topics")
-	}
-	for _, topic := range res.Topics {
-		if topic.Error != nil || len(topic.Partitions) == 0 {
-			return errors.New("topic unavailable")
+	for _, broker := range Brokers() {
+		conn, err := kafka.DialContext(ctx, "tcp", broker)
+		if err != nil {
+			continue
 		}
-		for _, p := range topic.Partitions {
+		defer conn.Close()
+		if deadline, ok := ctx.Deadline(); ok {
+			if err := conn.SetDeadline(deadline); err != nil {
+				return err
+			}
+		}
+		partitions, err := conn.ReadPartitions(OrdersCreated, ApplicationsCreated)
+		if err != nil {
+			return err
+		}
+		seen := make(map[string]bool)
+		for _, p := range partitions {
 			if p.Error != nil || p.Leader.Host == "" {
 				return errors.New("partition unavailable")
 			}
+			seen[p.Topic] = true
 		}
+		if !seen[OrdersCreated] || !seen[ApplicationsCreated] {
+			return errors.New("missing topics")
+		}
+		return nil
 	}
-	return nil
+	return errors.New("no reachable Kafka broker")
 }
