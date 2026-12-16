@@ -1,6 +1,79 @@
-# microservices
+# Микросервисы магазина
 
-## Показ обеих лабораторных одновременно
+## Лабораторная №3 · Transactional Outbox
+
+Запусти Docker Desktop и открой [demo/part3/start.cmd](demo/part3/start.cmd).
+Команды из корня проекта в PowerShell
+
+```powershell
+.\demo\part3\start.cmd
+.\demo\part3\check.cmd
+.\demo\part3\start.cmd -Action logs
+.\demo\part3\start.cmd -Action down
+```
+
+Стенд запускается с ветки `feature/part3-transactional-outbox`, даже если
+открыта другая ветка с этим скриптом. У него свои тома и порты. `down` сохраняет данные.
+Первая сборка требует доступа к реестру Docker и модулям Go. Если загрузка модулей
+в Docker недоступна, можно запустить `start.cmd -LocalGo` с установленным Go 1.27.
+
+| Kafka UI | Авторизация | Каталог и склад | Оплата | Заказы и заявки |
+| --- | --- | --- | --- | --- |
+| [38080](http://localhost:38080) | [38081](http://localhost:38081/swagger/index.html) | [38082](http://localhost:38082/swagger/index.html) | [38083](http://localhost:38083/swagger/index.html) | [38084](http://localhost:38084/swagger/index.html) |
+
+### Что показать на защите
+
+Четыре сервиса и четыре PostgreSQL сохранены из второй работы. Оба сценария
+задания используют один издатель и разные топики с ключом UUID соответствующей сущности.
+
+| Команда в order-service | Событие и JSON Schema | Топик | Эффект в catalog-service |
+| --- | --- | --- | --- |
+| `POST /api/applications` с `{"requester":"student-203m"}` | [ApplicationCreated](eventing/schemas/ApplicationCreated.json) | `applications.created` | Строка в `notifications` |
+| `POST /api/orders` с Bearer-токеном и `{"items":[{"product_id":1,"quantity":2}]}` | [OrderCreated](eventing/schemas/OrderCreated.json) | `orders.created` | Списание двух единиц товара |
+
+Создай товар через `POST /api/products` с `{"name":"Keyboard","price":49.90,"stock":10}`.
+Подставь полученный ID в заказ. Проверяй `stock` через `GET /api/products/{id}`.
+Без начального остатка товар получает 100 единиц для совместимости с лабой №2.
+При нехватке товара весь заказ остаётся без списания, в `processed_events.result`
+появляется `INSUFFICIENT_STOCK`. При удалённом товаре результат `PRODUCT_MISSING`.
+Статус оплаты по-прежнему независим от результата склада.
+
+* [Заявка](order-service/internal/applications.go) или [заказ и строки](order-service/internal/repository.go)
+  сохраняются вместе с событием в локальной транзакции. [Миграция](order-service/internal/migrations/004_created_events.sql)
+  расширяет `kafka_outbox` из лабы №2 и даёт представление `outbox` с полями
+  `id, event_id, event_type, aggregate_id, topic, payload, created_at, published_at`.
+  `id` обозначает запись, `event_id` сохраняется при каждой доставке.
+* [Издатель](eventing/outbox.go) выбирает неопубликованную запись с `FOR UPDATE SKIP LOCKED`.
+  Он ждёт подтверждения Kafka с `RequireAll` и только потом ставит `published_at`.
+  При ошибке транзакция издателя откатывается, следующая попытка через секунду.
+* Если процесс упадёт между подтверждением и фиксацией, сообщение может прийти дважды.
+  [Потребитель](catalog-service/internal/events.go) записывает `event_id` и эффект
+  в [одной БД](catalog-service/internal/migrations/002_inventory.sql) за одну транзакцию.
+  Повтор с тем же ключом возвращает `DUPLICATE`. Kafka offset подтверждается после обработки.
+
+### Протокол проверки сбоев
+
+[check.cmd](demo/part3/check.cmd) работает только с запущенным стендом №3.
+Во время проверки он перезапускает сервис заказов и временно останавливает Kafka.
+Каждый запуск создаёт отдельного пользователя и товар.
+
+1. Временное ограничение в PostgreSQL отклоняет вставку в outbox только для тестовых данных.
+   Оба POST возвращают 500. В таблицах заявок, заказов, строк и очереди остаётся по 0 записей теста.
+2. При `OUTBOX_ENABLED=false` API принимает обе команды. Обе записи ожидают публикации,
+   остаток равен 10. После включения издателя скрипт ждёт `published_at` и `APPLIED`, остаток равен 8.
+3. Скрипт сбрасывает `published_at` у двух тестовых событий, дожидается повторной
+   публикации и `DUPLICATE` в журнале потребителя. Уведомление одно, остаток равен 8.
+4. При остановленной Kafka создаются ещё заявка и заказ. В журнале видны повторные
+   попытки, обе записи остаются в очереди. После запуска брокера оба события обработаны,
+   остаток равен 6. Успешная проверка заканчивается строкой `Part 3 OK`.
+
+```powershell
+docker compose -p microservices-demo-part3 exec order-db psql -U orders -c "SELECT id,event_id,event_type,aggregate_id,published_at FROM outbox ORDER BY id DESC LIMIT 10"
+docker compose -p microservices-demo-part3 exec catalog-db psql -U catalog -c "SELECT * FROM processed_events ORDER BY processed_at DESC LIMIT 10"
+docker compose -p microservices-demo-part3 exec catalog-db psql -U catalog -c "SELECT * FROM notifications ORDER BY created_at DESC LIMIT 5"
+```
+
+## Запуск лабораторных 1 и 2
 
 Запусти Docker Desktop и открой `start.cmd` в обеих папках,
 `demo/part1` и `demo/part2`. Те же команды из корня проекта в PowerShell:
@@ -35,7 +108,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\demo\part2\start.ps1 -
 
 Если первая сборка второй лабы зависает на скачивании Go-зависимостей внутри
 Docker, запусти `demo\part2\start.cmd -LocalGo`. Этот режим использует
-установленный на компьютере Go для сборки заказов и оплаты. Готовые образы
+установленный на компьютере Go для сборки сервисов. Готовые образы
 переиспользуются при следующем запуске.
 
 ## Part 2 · Асинхронная оплата через Kafka

@@ -32,7 +32,7 @@ if ($Action -eq 'up') {
     $ready = Join-Path $snapshot '.demo-ready'
     if (-not (Test-Path -LiteralPath $ready)) {
         $archive = Join-Path $cache "$revision.zip"
-        git -C $repo archive --format=zip "--output=$archive" $revision
+        git -C $repo -c core.autocrlf=false archive --format=zip "--output=$archive" $revision
         if ($LASTEXITCODE -ne 0) { throw "Could not archive $branch" }
         Expand-Archive -LiteralPath $archive -DestinationPath $snapshot -Force
         New-Item -ItemType File -Path $ready -Force | Out-Null

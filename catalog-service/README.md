@@ -1,12 +1,14 @@
 # catalog-service
 
-Сервис каталога товаров и корзины покупок. Хранит данные в своей PostgreSQL-БД.
+Сервис каталога, корзины, складских остатков и уведомлений. В PostgreSQL хранит
+остатки товаров, обработанные события и уведомления. Читает `orders.created` и
+`applications.created` из Kafka (`KAFKA_BROKERS` по умолчанию `localhost:9092`).
 
 ## Эндпоинты
 
 - `GET /health` — проверка живости
 - `GET /api/products` — список товаров
-- `POST /api/products` — создать товар (`{"name": "...", "description": "...", "price": 100.0}`)
+- `POST /api/products` — создать товар (`{"name": "...", "description": "...", "price": 100.0, "stock": 10}`)
 - `GET /api/products/{id}` — получить товар
 - `PUT /api/products/{id}` — обновить товар
 - `DELETE /api/products/{id}` — удалить товар
