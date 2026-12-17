@@ -29,7 +29,7 @@ type Probe func(context.Context) error
 func Register(mux *http.ServeMux, db *sql.DB, kafka Probe, metric, query string) {
 	mux.HandleFunc("GET /health/live", live)
 	mux.HandleFunc("GET /health/ready", ready(db.PingContext, kafka))
-	mux.HandleFunc("GET /metrics", metrics(db, metric, query))
+	mux.HandleFunc("GET /metrics", metrics(db, metric, query, kafka))
 }
 
 // live godoc
@@ -47,9 +47,9 @@ func live(w http.ResponseWriter, _ *http.Request) { status(w, true) }
 // @Success 200 {string} string
 // @Failure 503 {string} string
 // @Router /metrics [get]
-func metrics(db *sql.DB, metric, query string) http.HandlerFunc {
+func metrics(db *sql.DB, metric, query string, kafka Probe) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 		defer cancel()
 		var count int64
 		if err := db.QueryRowContext(ctx, query).Scan(&count); err != nil {
@@ -58,7 +58,17 @@ func metrics(db *sql.DB, metric, query string) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		fmt.Fprintf(w, "# TYPE %s gauge\n%s %d\n", metric, metric, count)
+		// The count query already checked PostgreSQL. A Kafka outage should
+		// change readiness without hiding the business metric from Prometheus.
+		fmt.Fprintf(w, "# TYPE service_ready gauge\nservice_ready %d\n", readinessGauge(ctx, kafka))
 	}
+}
+
+func readinessGauge(ctx context.Context, kafka Probe) int {
+	if kafka != nil && kafka(ctx) != nil {
+		return 0
+	}
+	return 1
 }
 
 // ready godoc

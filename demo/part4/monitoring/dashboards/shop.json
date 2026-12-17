@@ -1,0 +1,510 @@
+{
+  "title": "Магазин · лабораторная №4",
+  "uid": "shop-lab4",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-10m",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Авторизация",
+      "type": "stat",
+      "description": "Готов — все зависимости доступны. Не готов — сервис отдаёт метрики, но проверка Kafka не прошла. Нет метрик — Prometheus не получил ответ от /metrics, проверь сервис и его БД.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(up{job=\"shop\",service=\"auth\"} + service_ready{job=\"shop\",service=\"auth\"}) or up{job=\"shop\",service=\"auth\"}",
+          "legendFormat": "Авторизация",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет метрик",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Не готов",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Готов",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Каталог и склад",
+      "type": "stat",
+      "description": "Готов — все зависимости доступны. Не готов — сервис отдаёт метрики, но проверка Kafka не прошла. Нет метрик — Prometheus не получил ответ от /metrics, проверь сервис и его БД.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(up{job=\"shop\",service=\"catalog\"} + service_ready{job=\"shop\",service=\"catalog\"}) or up{job=\"shop\",service=\"catalog\"}",
+          "legendFormat": "Каталог и склад",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет метрик",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Не готов",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Готов",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Оплата",
+      "type": "stat",
+      "description": "Готов — все зависимости доступны. Не готов — сервис отдаёт метрики, но проверка Kafka не прошла. Нет метрик — Prometheus не получил ответ от /metrics, проверь сервис и его БД.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(up{job=\"shop\",service=\"payment\"} + service_ready{job=\"shop\",service=\"payment\"}) or up{job=\"shop\",service=\"payment\"}",
+          "legendFormat": "Оплата",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет метрик",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Не готов",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Готов",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Заказы",
+      "type": "stat",
+      "description": "Готов — все зависимости доступны. Не готов — сервис отдаёт метрики, но проверка Kafka не прошла. Нет метрик — Prometheus не получил ответ от /metrics, проверь сервис и его БД.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(up{job=\"shop\",service=\"order\"} + service_ready{job=\"shop\",service=\"order\"}) or up{job=\"shop\",service=\"order\"}",
+          "legendFormat": "Заказы",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет метрик",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Не готов",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Готов",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Outbox · ожидают публикации",
+      "type": "timeseries",
+      "description": "При отключении Kafka создай заказ. Он останется в очереди до подтверждения публикации брокером.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "outbox_pending{job=\"shop\",service=\"order\"}",
+          "legendFormat": "Заказы",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "outbox_pending{job=\"shop\",service=\"payment\"}",
+          "legendFormat": "Оплата",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 14,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "axisSoftMax": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Склад · обработанные события",
+      "type": "timeseries",
+      "description": "Число записей processed_events для заказов и заявок. Повтор того же event_id не увеличивает значение.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 4,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "processed_events{job=\"shop\",service=\"catalog\"}",
+          "legendFormat": "Уникальные события",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 14,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "axisSoftMax": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Доступность сервисов",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 14,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(up{job=\"shop\"})",
+          "legendFormat": "Отдают метрики",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(service_ready{job=\"shop\"}) or (0 * sum(up{job=\"shop\"}))",
+          "legendFormat": "Готовы к работе",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 14,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "axisSoftMax": 1
+          },
+          "max": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Зарегистрированные пользователи",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "shop-prom"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 13,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "registered_users{job=\"shop\",service=\"auth\"}",
+          "legendFormat": "Пользователи",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 14,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "axisSoftMax": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    }
+  ]
+}

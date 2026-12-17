@@ -30,3 +30,13 @@ func TestReadiness(t *testing.T) {
 		}
 	}
 }
+
+func TestReadinessGauge(t *testing.T) {
+	ctx := context.Background()
+	if readinessGauge(ctx, nil) != 1 || readinessGauge(ctx, func(context.Context) error { return nil }) != 1 {
+		t.Fatal("expected readiness when all configured dependencies are available")
+	}
+	if readinessGauge(ctx, func(context.Context) error { return errors.New("broker offline") }) != 0 {
+		t.Fatal("expected zero readiness with an unavailable broker")
+	}
+}
