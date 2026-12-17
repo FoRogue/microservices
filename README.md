@@ -98,6 +98,22 @@ curl.exe -fsS http://localhost:48082/api/products/1
 | --- | --- | --- | --- | --- |
 | [38080](http://localhost:38080) | [38081](http://localhost:38081/swagger/index.html) | [38082](http://localhost:38082/swagger/index.html) | [38083](http://localhost:38083/swagger/index.html) | [38084](http://localhost:38084/swagger/index.html) |
 
+### PostgreSQL в браузере
+
+[Adminer №3](http://127.0.0.1:38085) запускается вместе со стендом. Выбери PostgreSQL
+или открой одну из ссылок ниже. В каждой строке логин, пароль и имя базы совпадают.
+
+| Сервер | Логин, пароль и база | Что открыть |
+| --- | --- | --- |
+| `order-db` | `orders` | [События Outbox](http://127.0.0.1:38085/?pgsql=order-db&username=orders&db=orders&ns=public&select=outbox) |
+| `catalog-db` | `catalog` | [Обработанные события](http://127.0.0.1:38085/?pgsql=catalog-db&username=catalog&db=catalog&ns=public&select=processed_events), [остатки](http://127.0.0.1:38085/?pgsql=catalog-db&username=catalog&db=catalog&ns=public&select=products) |
+| `payment-db` | `payment` | Платежи |
+| `auth-db` | `auth` | Пользователи |
+
+Найди один и тот же `event_id` в двух вкладках. Пока Kafka недоступна, у нового
+события в `outbox` поле `published_at` пустое. После восстановления обнови обе
+вкладки и проверь время публикации и результат обработки.
+
 ### Что показать на защите
 
 Четыре сервиса и четыре PostgreSQL сохранены из второй работы. Оба сценария
